@@ -41,11 +41,12 @@ jobs:
 
           wids = ['a610947e-52a6-432a-ba51-94f0bc63b0af', '5272b389-4cef-4a5d-8515-81b7a32cee4c']
           queries = [
-            "ContainerInventory | where TimeGenerated > ago(14d) | where Image contains 'adoptopenjdk' or Image contains 'adoptium' or Namespace =~ 'api' | distinct Namespace, Name, Image, ImageID | take 60",
-            "KubePodInventory | where TimeGenerated > ago(14d) | where Namespace =~ 'api' or ContainerImage contains 'adoptopenjdk' | distinct Namespace, Name, ContainerName, ContainerImage, ContainerImageID | take 60",
-            "KubePodInventory | where TimeGenerated > ago(14d) | distinct Namespace, ContainerImage | take 120",
-            "KubeEvents | where TimeGenerated > ago(3d) | where Message contains 'adoptopenjdk' or Message contains 'adoptium' | project TimeGenerated, Namespace, Name, Reason, Message | take 30",
-            "ContainerInventory | where TimeGenerated > ago(14d) | distinct Namespace, Image | take 100",
+            "Usage | distinct DataType | take 200",
+            "ContainerInventory | getschema | project ColumnName, ColumnType | take 80",
+            "KubePodInventory | getschema | project ColumnName, ColumnType | take 120",
+            "KubeEvents | getschema | project ColumnName, ColumnType | take 60",
+            "ContainerLogV2 | getschema | project ColumnName, ColumnType | take 60",
+            "KubeNodeInventory | getschema | project ColumnName, ColumnType | take 60",
           ]
           for wid in wids:
               for i, q in enumerate(queries):
