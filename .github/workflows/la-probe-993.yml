@@ -41,12 +41,10 @@ jobs:
 
           wids = ['a610947e-52a6-432a-ba51-94f0bc63b0af', '5272b389-4cef-4a5d-8515-81b7a32cee4c']
           queries = [
-            "ContainerInventory | where TimeGenerated > ago(14d) | summarize arg_max(TimeGenerated,*) by Computer, Name, Image | project Computer, Name, Image, ImageID, ImageTag, Repository, ContainerState, StartedTime | take 200",
-            "KubePodInventory | where TimeGenerated > ago(14d) | summarize arg_max(TimeGenerated,*) by ContainerID | join kind=leftouter (ContainerInventory | where TimeGenerated > ago(14d) | summarize arg_max(TimeGenerated,*) by ContainerID) on ContainerID | project Namespace, Name, ContainerName, ContainerStatus, PodIp, Image, ImageID, ImageTag, Repository, ContainerStartTime | take 200",
-            "KubePodInventory | where TimeGenerated > ago(14d) and Namespace =~ 'api' | summarize arg_max(TimeGenerated,*) by ContainerID, ContainerName, Name | project Namespace, Name, ContainerName, ContainerStatus, PodIp, ContainerStartTime, PodCreationTimeStamp, ContainerRestartCount | take 100",
-            "KubeEvents | where TimeGenerated > ago(2d) | sort by TimeGenerated desc | project TimeGenerated, Namespace, Name, Reason, Message | take 60",
-            "KubeNodeInventory | where TimeGenerated > ago(1d) | summarize arg_max(TimeGenerated,*) by Computer | project Computer, ClusterName, KubeletVersion, Status | take 20",
-            "ContainerInventory | where TimeGenerated > ago(14d) and Image contains 'adoptopenjdk' or Image contains 'adoptium' | summarize arg_max(TimeGenerated,*) by Computer, Image | project Computer, Name, Image, ImageID, ImageTag, Repository, StartedTime | take 100",
+            "ContainerInventory | where TimeGenerated > ago(3d) | where Image contains 'adoptopenjdk-api' or Image contains 'api-mongodb-api' or Image contains 'adoptopenjdk-alt' or Image contains 'adoptium-marketplace' | summarize arg_max(TimeGenerated,*) by Name, Image | project Name, Image, ImageTag, ImageID, ContainerState, StartedTime | take 60",
+            "KubePodInventory | where TimeGenerated > ago(3d) | where Namespace =~ 'api' and PodStatus =~ 'Running' | summarize arg_max(TimeGenerated,*) by Name, ContainerName | project Name, ContainerName, PodStatus, ContainerStatus, ContainerRestartCount, ContainerStartTime | take 60",
+            "let r = ContainerInventory | where TimeGenerated > ago(3d) | where Image contains 'adoptopenjdk-api' | summarize arg_max(TimeGenerated,*) by Name | take 1; r | extend envlen = strlen(EnvironmentVar), keys = extract_all(@"([A-Za-z_][A-Za-z0-9_]{2,})=", EnvironmentVar) | project Name, Image, ImageTag, envlen, keys",
+            "KubeEvents | where TimeGenerated > ago(1d) | where Name contains 'adoptium-api-frontend' | project TimeGenerated, Name, Reason, Message | take 20",
           ]
           for wid in wids:
               for i, q in enumerate(queries):
