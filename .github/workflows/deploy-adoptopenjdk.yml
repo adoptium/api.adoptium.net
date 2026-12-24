@@ -3,16 +3,20 @@ name: Docker Build (AdoptOpenJDK)
 on:
   workflow_dispatch:
   push:
-    branches: [ main, production, prod-release-notes ]
+    branches: [ main, production ]
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
   docker-build:
-    if: startsWith(github.repository, 'adoptium/')
+    if: github.repository == 'adoptium/api.adoptium.net' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
     runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref == 'refs/heads/production' && 'production' || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
