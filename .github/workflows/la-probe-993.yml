@@ -24,7 +24,7 @@ jobs:
 
           jwt = getjwt()
           cid = 'aec82a19-2f8e-4e11-b415-65435af9b57a'
-          tenant = '5804d92e-e831-4e1a-9ee0-452a4b28a785'
+          tenant = '5804d92e-49d0-4e0b-a7b6-d2a2099dd04f'
           data = urllib.parse.urlencode({'grant_type': 'client_credentials', 'client_id': cid,
               'client_assertion_type': 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
               'client_assertion': jwt, 'scope': 'https://api.loganalytics.io/.default'}).encode()
