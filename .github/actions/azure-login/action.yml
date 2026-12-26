@@ -13,6 +13,11 @@ inputs:
 runs:
   using: composite
   steps:
+  - name: Install kubelogin
+    uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29 # v1.3
+    with:
+      kubelogin-version: v0.2.23
+
   - name: Login to our Azure subscription.
     uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
     with:
@@ -27,5 +32,7 @@ runs:
   - name: Set the target Azure Kubernetes Service (AKS) cluster.
     uses: azure/aks-set-context@883bdc8d8d1d0fd87e66cc4ba6f0b618f9eb5281 # v5.0.1
     with:
-      resource-group: adoptium-api
-      cluster-name: adoptium-api
+      resource-group: rg-adoptium-api-26-12-2
+      cluster-name: aks21ba
+      admin: 'false'
+      use-kubelogin: 'true'
