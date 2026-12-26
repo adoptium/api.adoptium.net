@@ -13,6 +13,18 @@ inputs:
 runs:
   using: composite
   steps:
+  - name: Install kubelogin
+    shell: bash
+    run: |
+      tool_dir=$(mktemp -d "$RUNNER_TEMP/kubelogin.XXXXXXXX")
+      archive="$tool_dir/kubelogin-linux-amd64.zip"
+      curl --fail --silent --show-error --location \
+        https://github.com/Azure/kubelogin/releases/download/v0.2.23/kubelogin-linux-amd64.zip \
+        --output "$archive"
+      echo "d4c6f4f6aef1bbbc187c4ce818946e8b2f0624cdf58b80f7e0beaceeb51c6c9e  $archive" | sha256sum -c -
+      unzip -q "$archive" -d "$tool_dir"
+      echo "$tool_dir/bin/linux_amd64" >> "$GITHUB_PATH"
+
   - name: Login to our Azure subscription.
     uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
     with:
@@ -27,5 +39,7 @@ runs:
   - name: Set the target Azure Kubernetes Service (AKS) cluster.
     uses: azure/aks-set-context@883bdc8d8d1d0fd87e66cc4ba6f0b618f9eb5281 # v5.0.1
     with:
-      resource-group: adoptium-api
-      cluster-name: adoptium-api
+      resource-group: rg-adoptium-api-26-12-2
+      cluster-name: aks21ba
+      admin: 'false'
+      use-kubelogin: 'true'
